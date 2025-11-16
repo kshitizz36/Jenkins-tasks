@@ -2,72 +2,55 @@ pipeline {
     agent any
     
     options {
-        timeout(time: 10, unit: 'MINUTES') // If the pipeline runs longer than 10 minutes, it will stop.
+        timeout(time: 10, unit: 'MINUTES')
     }
-
+    
     tools {
         maven 'Maven 3.9.9'
         jdk 'Java 17'
     }
-
+    
     triggers {
-        // pollSCM('H/5 * * * *') // Disable Polling for now.
-        githubPush() #Automatically triggers the pipeline on a GitHub push event.
+        githubPush()
     }
-
+    
     parameters {
       gitParameter branch: '', branchFilter: '.*', defaultValue: 'origin/master', description: 'Choose the specified Git Branch to build from.', name: 'Branch', quickFilterEnabled: false, requiredParameter: true, selectedValue: 'NONE', sortMode: 'NONE', tagFilter: '*', type: 'GitParameterDefinition'
     }
-
+    
     stages {        
         stage('Checkout') {
             steps {
-                git branch: "main", url: 'https://github.com/Syndrizzle/devops-stuff.git'
+                git branch: params.Branch, url: 'https://github.com/Syndrizzle/devops-stuff.git'
             }
-        } //Clones the specified Git repository and checks out the main branch.
-
-
+        }        
         stage('Build') {
             steps {
                 script {
                     echo "Building the project..."
-                    sh '''
-                        cd example-app-pipeline/
-                        mvn clean package -DskipTests
-                    '''
+                    sh "cd example-app-pipeline/ && mvn clean package -DskipTests"
                 }
-                archiveArtifacts artifacts: 'target/*.jar', allowEmptyArchive: true
+                archiveArtifacts artifacts: 'example-app-pipeline/target/*.jar', allowEmptyArchive: true
             }
-        } // Moves into the project folder example-app-pipeline and uses Maven to compile the code and package it into a .jar file
-
-        
+        }        
         stage('Test') {
             steps {
-                sh '''
-                    cd example-app-pipeline/
-                    mvn test
-                '''
+                sh "cd example-app-pipeline/ && mvn test"
             }
             post {
                 always {
                     junit 'example-app-pipeline/target/surefire-reports/*.xml'
                 }
             }
-        } // Runs tests using Maven
-        
-        stage('Deliver') { 
+        }        
+        stage('Deliver') {
             steps {
-                sh '''
-                chmod +x ./example-app-pipeline/jenkins/scripts/deliver.sh
-                ./example-app-pipeline/jenkins/scripts/deliver.sh
-                '''
+                sh "chmod +x example-app-pipeline/jenkins/scripts/deliver.sh && example-app-pipeline/jenkins/scripts/deliver.sh"
             }
         }
-    } // runs a custom shell script (deliver.sh) located in the jenkins/scripts folder of the project to deliver/deploy the application.
-
-
-//Post Pipeline Actions
-    post { 
+    }
+    
+    post {
         success {
             echo "Pipeline succeeded!"
         }
